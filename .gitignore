@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Uploaded videos
+storage/videos/*
+!storage/videos/.gitkeep
+
+# Local databases
+*.db
