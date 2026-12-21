@@ -2,72 +2,81 @@ from ultralytics import YOLO
 import cv2
 import cvzone
 
-# Initialize counter
-counter = 0
-counted_ids = set()
-x_line=150
+def count_bottles(video_path):
+    counted_ids = set()
+    x_line=150
 
-# Initialize YOLO model
-model = YOLO("yolov8n.pt")
+    # Initialize counter
+    counter = 0
 
-# Open video file
-cap = cv2.VideoCapture(r"storage/videos/Milk2.mp4")
+    # Initialize YOLO model
+    model = YOLO("yolov8n.pt")
 
-# Main loop
-while cap.isOpened():
+    # Open video file
+    cap = cv2.VideoCapture(str(video_path))
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    frames = 0
 
-    ret, frame = cap.read()
-    if not ret:
-        break
+    # Main loop
+    while cap.isOpened():
 
-    frame = cv2.resize(frame, (800, 500))
+        
 
-    # Draw line and counter
-    cv2.line(frame, (150, 130), (150, 250), (255, 0, 0), 3)
-    cv2.putText(
-        frame, f"{counter}", (30, 40),
-        cv2.FONT_HERSHEY_PLAIN, 2, (0, 255, 0), 2
-    )
+        ret, frame = cap.read()
+        if not ret:
+            break
 
-    result = model.track(
-        frame,
-        persist=True,
-        classes=[39],
-        verbose=False
-    )
+        frames += 1
 
-    for i in result:
-        boxes = i.boxes
+        frame = cv2.resize(frame, (800, 500))
 
-        for box in boxes:
+        # Draw line and counter
+        cv2.line(frame, (150, 130), (150, 250), (255, 0, 0), 3)
+        cv2.putText(
+            frame, f"{counter}", (30, 40),
+            cv2.FONT_HERSHEY_PLAIN, 2, (0, 255, 0), 2
+        )
 
-            x, y, w, z = box.xyxy[0]
-            x, y, w, z = int(x), int(y), int(w), int(z)
+        result = model.track(
+            frame,
+            persist=True,
+            classes=[39],
+            verbose=False
+        )
 
-            w = w - x
-            h = z - y
+        for i in result:
+            boxes = i.boxes
 
-            # Centroid
-            cx = x + w // 2
-            cy = y + h // 2
+            for box in boxes:
 
-            # Tracking ID
-            if box.id is not None:
+                x, y, w, z = box.xyxy[0]
+                x, y, w, z = int(x), int(y), int(w), int(z)
 
-                track_id = int(box.id[0])
+                w = w - x
+                h = z - y
 
-                cvzone.cornerRect(frame, (x, y, w, h))
-                cv2.circle(frame, (cx, cy), 5, (0, 0, 255), -1)
+                # Centroid
+                cx = x + w // 2
+                cy = y + h // 2
 
-                # Traditional line crossing counter
-                if cx < x_line and track_id not in counted_ids:
-                    counter += 1
-                    counted_ids.add(track_id)
+                # Tracking ID
+                if box.id is not None:
 
-    cv2.imshow("frame", frame)
+                    track_id = int(box.id[0])
 
-    if cv2.waitKey(1) == ord("q"):
-        break
+                    cvzone.cornerRect(frame, (x, y, w, h))
+                    cv2.circle(frame, (cx, cy), 5, (0, 0, 255), -1)
 
-cap.release()
-cv2.destroyAllWindows()
+                    # Traditional line crossing counter
+                    if cx < x_line and track_id not in counted_ids:
+                        counter += 1
+                        counted_ids.add(track_id)
+
+    
+
+    cap.release()
+
+    duration = frames / fps if fps else 0
+    return counter ,duration
+
+
