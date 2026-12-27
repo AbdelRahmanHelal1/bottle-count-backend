@@ -230,3 +230,8 @@ storage/videos/*
 *.db
 *.pt
 .env
+
+# RabbitMQ runtime data
+rabbit@*/
+rabbitmq*/
+mnesia/
