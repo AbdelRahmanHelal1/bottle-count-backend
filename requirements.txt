@@ -5,3 +5,6 @@ python-multipart
 ultralytics
 opencv-python
 cvzone
+pika 
+aio-pika
+python-dotenv
