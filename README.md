@@ -1,14 +1,76 @@
+🍼 BottleCount
 
-BottleCount
-Production line bottle counting system. Upload a video of a production line, and the system counts the bottles passing on it and stores the result in a database.
+Production line bottle counting system — upload a video, and BottleCount counts every bottle crossing the line using YOLO with tracking, then saves the count and the rate per minute to a database. Processing happens in the background through RabbitMQ, so uploads return instantly.
 
-How it works
-Upload video, then the counting job goes through RabbitMQ to a worker that counts bottles with YOLO and tracking, and the result is saved in SQL and can be queried through the API.
+🏗️ Architecture
+text
+Client
+  │
+  ▼
+FastAPI Upload Endpoint ──► Save video to storage/videos
+  │
+  ▼
+Producer ──► RabbitMQ (main_exchange)
+  │
+  ▼
+video_tasks Queue
+  │
+  ▼
+Worker ──► YOLO + ByteTrack counting
+  │
+  ▼
+SQLite (count, rate per minute, timestamp)
 
-Current status
-FastAPI app with a health endpoint, SQLite database with a count results table, and a video upload endpoint tested with Postman.
 
-Run
+Failure handling: if processing fails, the message moves to a retry queue with a 10-second delay and is tried again. After the maximum retries, it lands in a dead letter queue for inspection.
+
+🧰 Tech Stack
+Part	Technology
+API	FastAPI
+Messaging	RabbitMQ + aio-pika
+Vision	YOLO + ByteTrack, OpenCV
+Database	SQLite + SQLAlchemy
+Containers	Docker
+🚀 Run
+
+1. Start RabbitMQ
+
+bash
+docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+
+
+Management dashboard: http://localhost:15672
+
+2. Configure environment
+
+Create a .env file in the project root:
+
+env
+RABBITMQ_URL=amqp://user:password@localhost:5672/
+
+
+3. Install dependencies
+
+bash
 python -m pip install -r requirements.txt
 
-uvicorn app.main:app --reload
+
+4. Run the API
+
+bash
+uvicorn app.main:app --reload --port 8001
+
+
+5. Run the worker (separate terminal)
+
+bash
+python -m app.workers.worker
+
+🔌 Endpoints
+Method	Endpoint	Description
+POST	/videos/Upload	Upload a video and queue it for counting
+GET	/videos/result	List saved counting results
+GET	/health	Health check
+✅ Current Status
+
+Working end to end: video upload → RabbitMQ task → worker counting → result saved → results query, with retry and dead letter queue on failure.
