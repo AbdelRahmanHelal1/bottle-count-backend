@@ -1,47 +1,108 @@
 🍼 BottleCount
+Production Line Bottle Counting System
 
-Production line bottle counting system — upload a video, and BottleCount counts every bottle crossing the line using YOLO with tracking, then saves the count and the rate per minute to a database. Processing happens in the background through RabbitMQ, so uploads return instantly.
+BottleCount is a computer vision-based system that automatically counts bottles moving along a production line.
 
-🏗️ Architecture
+Upload a video, and BottleCount uses YOLO and ByteTrack to detect and track bottles crossing a predefined counting line. It then calculates the total count and production rate per minute and stores the results in a database.
+
+Video processing runs asynchronously in the background using RabbitMQ, allowing the API to respond immediately without waiting for processing to finish.
+
+🏗️ System Architecture
 text
 Client
-  │
+  |
   ▼
-FastAPI Upload Endpoint ──► Save video to storage/videos
-  │
+FastAPI Upload Endpoint
+  |
   ▼
-Producer ──► RabbitMQ (main_exchange)
-  │
+Save Video to Storage
+(storage/videos)
+  |
   ▼
-video_tasks Queue
-  │
+Producer
+  |
   ▼
-Worker ──► YOLO + ByteTrack counting
-  │
+RabbitMQ (main_exchange)
+  |
   ▼
-SQLite (count, rate per minute, timestamp)
+video_tasks
+  |
+  ▼
+Worker
+  |
+  ▼
+YOLO + ByteTrack
+Bottle Counting
+  |
+  ▼
+SQLite
+  |
+  ▼
+Count & Production Rate
 
+Failure Handling
 
-Failure handling: if processing fails, the message moves to a retry queue with a 10-second delay and is tried again. After the maximum retries, it lands in a dead letter queue for inspection.
+BottleCount includes a message retry mechanism to handle processing failures:
 
+- Retry Queue: Failed messages are delayed for 10 seconds before being retried.
+- Maximum Retries: Messages are retried up to the configured limit.
+- Dead Letter Queue (DLQ): Messages that exceed the retry limit are moved to a separate queue for inspection.
 🧰 Tech Stack
-Part	Technology
-API	FastAPI
-Messaging	RabbitMQ + aio-pika
-Vision	YOLO + ByteTrack, OpenCV
-Database	SQLite + SQLAlchemy
-Containers	Docker
-🚀 Run
+Component	Technology
+Backend API	FastAPI
+Message Broker	RabbitMQ
+Async Messaging	aio-pika
+Object Detection	YOLO
+Object Tracking	ByteTrack
+Video Processing	OpenCV
+Database	SQLite
+ORM	SQLAlchemy
+Containerization	Docker
+📁 Project Structure
+text
+BottleCount/
+│
+├── app/
+│   ├── api/
+│   │   └── routes/
+│   ├── core/
+│   ├── database/
+│   ├── messaging/
+│   ├── services/
+│   ├── vision/
+│   ├── workers/
+│   └── main.py
+│
+├── storage/
+│   └── videos/
+│
+├── tests/
+├── .gitignore
+├── requirements.txt
+├── Dockerfile
+└── docker-compose.yml
 
-1. Start RabbitMQ
-
+🚀 Getting Started
+1. Clone the Repository
 bash
-docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+git clone https://github.com/AbdelRahmanHelal1/bottle-count-backend.git
+
+cd bottle-count-backend
+
+2. Start RabbitMQ
+bash
+docker run -d \
+  --name rabbitmq \
+  -p 5672:5672 \
+  -p 15672:15672 \
+  rabbitmq:3-management
 
 
-Management dashboard: http://localhost:15672
+RabbitMQ Management Dashboard:
 
-2. Configure environment
+http://localhost:15672
+
+3. Configure Environment Variables
 
 Create a .env file in the project root:
 
@@ -49,28 +110,78 @@ env
 RABBITMQ_URL=amqp://user:password@localhost:5672/
 
 
-3. Install dependencies
+Replace user and password with your RabbitMQ credentials.
+
+4. Install Dependencies
+bash
+python -m venv .venv
+
+
+Activate the virtual environment:
+
+Windows:
+
+powershell
+.venv\Scripts\Activate.ps1
+
+
+Linux / macOS:
+
+bash
+source .venv/bin/activate
+
+
+Install the dependencies:
 
 bash
 python -m pip install -r requirements.txt
 
-
-4. Run the API
-
+5. Run the API
 bash
 uvicorn app.main:app --reload --port 8001
 
 
-5. Run the worker (separate terminal)
+API documentation:
+
+http://127.0.0.1:8001/docs
+
+6. Run the Worker
+
+Open a separate terminal and activate the virtual environment, then run:
 
 bash
 python -m app.workers.worker
 
-🔌 Endpoints
+🔌 API Endpoints
 Method	Endpoint	Description
-POST	/videos/Upload	Upload a video and queue it for counting
-GET	/videos/result	List saved counting results
-GET	/health	Health check
-✅ Current Status
+POST	/videos/Upload	Upload a video and publish a processing task
+GET	/videos/result	Retrieve saved counting results
+GET	/health	Check API health
+⚙️ Processing Workflow
+1. The client uploads a video through the FastAPI endpoint.
+2. The API saves the video in storage/videos.
+3. The Producer publishes a JSON task containing the video name and path to RabbitMQ.
+4. The Worker consumes the task asynchronously.
+5. YOLO detects bottles while ByteTrack tracks individual objects.
+6. The counting logic detects bottles crossing the predefined line.
+7. The total count and production rate per minute are saved in SQLite.
+8. The Worker acknowledges the message after successful processing.
+📊 Results
 
-Working end to end: video upload → RabbitMQ task → worker counting → result saved → results query, with retry and dead letter queue on failure.
+Each processing result stores:
+
+- Video name
+- Total bottle count
+- Production rate per minute
+- Processing timestamp
+🛠️ Future Improvements
+- Real-time video monitoring.
+- Support for multiple production lines.
+- Dashboard for production analytics.
+- Docker Compose deployment for the complete system.
+- Improved worker scalability and monitoring.
+👨‍💻 Author
+
+Abdelrahman Helal
+
+GitHub
