@@ -1,0 +1,55 @@
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    hostname: 7f01b3780ff3
+    environment:
+      RABBITMQ_NODENAME: rabbit@7f01b3780ff3
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    ports:
+      - "8001:8001"
+    env_file:
+      - .env
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL_DOCKER}
+    volumes:
+      - ./storage/videos:/app/storage/videos
+      - ./bottlecount.db:/app/bottlecount.db
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: ["python", "-m", "app.workers.worker"]
+    env_file:
+      - .env
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL_DOCKER}
+    volumes:
+      - ./storage/videos:/app/storage/videos
+      - ./bottlecount.db:/app/bottlecount.db
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  rabbitmq_data:
+    external: true
+    name: c904ff08ac3b35aef5ed0b4596368217239ecce33abe1bca6586aa2a9d95e149

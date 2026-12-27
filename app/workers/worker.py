@@ -2,6 +2,7 @@ import asyncio
 import aio_pika
 from app.services.counting import process_video 
 import json
+from app.messaging.setup import setup_rabbitmq
 
 from app.messaging.connection import (
     connect_to_rabbitmq,
@@ -18,9 +19,10 @@ def get_retry_count(message):
     for death in x_death:
 
         if (
-            death["queue"] == "video_tasks" and death["reason"] == "rejected"
+            death.get("queue") == "video_tasks"
+            and death.get("reason") == "rejected"
         ):
-            return death["count"]
+            return death.get("count", 0)
 
     return 0
 
@@ -74,16 +76,15 @@ async def main():
     channel = await create_channel(connection)
     print("Channel created successfully!")
 
+    exchanges = await setup_rabbitmq(channel)
+
     await channel.set_qos(prefetch_count=1)
 
-    queue = await channel.get_queue("video_tasks", ensure=True)
+    queue = await channel.get_queue("video_tasks")
 
     print(f"Connected to queue: {queue.name}")
 
-    dead_letter_exchange = await channel.get_exchange(
-                    "dead_letter_exchange",
-                    ensure=True
-                         )
+    dead_letter_exchange = exchanges["dead_letter_exchange"]
 
 
     await queue.consume(
