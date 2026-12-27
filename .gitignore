@@ -235,3 +235,4 @@ storage/videos/*
 rabbit@*/
 rabbitmq*/
 mnesia/
+/mnesia-backup/
