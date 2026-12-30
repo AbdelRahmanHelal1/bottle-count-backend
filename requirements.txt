@@ -8,3 +8,5 @@ cvzone
 pika 
 aio-pika
 python-dotenv
+pytest
+httpx
